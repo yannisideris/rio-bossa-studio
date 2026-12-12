@@ -1117,8 +1117,9 @@ function trackGain(tr) {
   if (MUTE[tr]) return 0;
   const v = VOL[tr];
   if (v <= 1) return v;
-  // Console boost headroom above 1.0 (especially generous for Drums & Perc so brushes/shaker/rim can push way forward!)
-  return 1 + (v - 1) * ((tr === 'drums' || tr === 'perc') ? 3.6 : 2.0);
+  // Console boost headroom above 1.0 (generous throw for Drums, Perc, Strings & Lead while keeping default mix intact)
+  const boost = (tr === 'drums' || tr === 'perc' || tr === 'strings') ? 3.6 : tr === 'lead' ? 3.0 : 2.0;
+  return 1 + (v - 1) * boost;
 }
 
 function makeStereoChorus(ctx, inp, outNode, depth = .0036, rate = .55) {
