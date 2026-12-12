@@ -1110,15 +1110,15 @@ function makeMetalBuf(ctx) {
   return b;
 }
 
-const VOL = { drums: .80, perc: .76, bass: .74, gtr: .92, keys: .88, strings: .74, lead: .94 };
+const VOL = { drums: .80, perc: .76, bass: .74, gtr: .92, keys: .86, strings: .62, lead: .94 };
 const MUTE = { drums: false, perc: false, bass: false, gtr: false, keys: false, strings: false, lead: false };
 const FX = { rev: .42, balanco: .14 };
 function trackGain(tr) {
   if (MUTE[tr]) return 0;
   const v = VOL[tr];
   if (v <= 1) return v;
-  // Console boost headroom above 1.0 (generous throw for Drums, Perc, Strings & Lead while keeping default mix intact)
-  const boost = (tr === 'drums' || tr === 'perc' || tr === 'strings') ? 3.6 : tr === 'lead' ? 3.0 : 2.0;
+  // Console boost headroom above 1.0 (generous throw for Strings, Drums, Perc & Lead while keeping default mix velvety)
+  const boost = tr === 'strings' ? 4.4 : (tr === 'drums' || tr === 'perc') ? 3.6 : tr === 'lead' ? 3.0 : 2.0;
   return 1 + (v - 1) * boost;
 }
 
@@ -1285,7 +1285,7 @@ const BASS = {
     const o1 = osc(G, 'triangle', f, t, stop), o2 = osc(G, 'sawtooth', f, t, stop), o3 = osc(G, 'sine', f, t, stop);
     const m = gn(G, .48); o1.connect(m); const g2 = gn(G, .18); chain(o2, g2, m); const g3 = gn(G, .42); chain(o3, g3, m);
     const lp = flt(G, 'lowpass', 0, 1.6); lp.frequency.setValueAtTime(1400 * (.6 + .4 * v), t); lp.frequency.setTargetAtTime(Math.max(240, f * 2.8), t + .005, .1);
-    const a = gn(G, 0); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(.65 * v, t + .005); a.gain.setTargetAtTime(.32 * v, t + .006, .24); a.gain.setTargetAtTime(0, end, .04);
+    const a = gn(G, 0); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(.54 * v, t + .005); a.gain.setTargetAtTime(.27 * v, t + .006, .24); a.gain.setTargetAtTime(0, end, .04);
     chain(m, lp, a, dst); done(o1, a);
   }
 };
@@ -1316,7 +1316,7 @@ const KEYS = {
       lp.frequency.setValueAtTime(2200 + 3000 * v, tk); lp.frequency.setTargetAtTime(900, tk + .01, .28);
       const g2 = gn(G, .28), g3 = gn(G, .10);
       o1.connect(lp); chain(o2, g2, lp); chain(o3, g3, lp);
-      const a = gn(G, 0), pk = .18 * Math.pow(v, 1.2);
+      const a = gn(G, 0), pk = .20 * Math.pow(v, 1.2);
       a.gain.setValueAtTime(0, tk); a.gain.linearRampToValueAtTime(pk, tk + .003);
       a.gain.setTargetAtTime(pk * .24, tk + .005, .65); a.gain.setTargetAtTime(0, end, .09);
       chain(lp, a, dst); done(o1, a);
@@ -1329,7 +1329,7 @@ const STRINGS = {
   velvet(G, dst, e, t, dur) {
     const v = e.v, end = t + Math.max(.3, dur), stop = end + 1.8;
     const att = Math.min(.55, Math.max(.08, dur * .45));
-    const lp = flt(G, 'lowpass', 2400, .5), a = gn(G, 0), pk = .054 * v;
+    const lp = flt(G, 'lowpass', 2000, .5), a = gn(G, 0), pk = .034 * v;
     a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(pk, t + att);
     a.gain.setValueAtTime(pk, end); a.gain.setTargetAtTime(0, end, .48);
     e.ms.forEach(m => {
@@ -1344,8 +1344,8 @@ const STRINGS = {
   warmPad(G, dst, e, t, dur) {
     const v = e.v, end = t + Math.max(.3, dur), stop = end + 1.8;
     const att = Math.min(.52, Math.max(.08, dur * .45));
-    const lp = flt(G, 'lowpass', 1400, 1.1), a = gn(G, 0), pk = .064 * v;
-    lp.frequency.setValueAtTime(900, t); lp.frequency.linearRampToValueAtTime(2100, t + Math.min(1.4, dur * .6));
+    const lp = flt(G, 'lowpass', 1350, .95), a = gn(G, 0), pk = .040 * v;
+    lp.frequency.setValueAtTime(850, t); lp.frequency.linearRampToValueAtTime(1750, t + Math.min(1.4, dur * .6));
     a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(pk, t + att);
     a.gain.setValueAtTime(pk, end); a.gain.setTargetAtTime(0, end, .5);
     e.ms.forEach(m => {
@@ -1402,7 +1402,7 @@ const LEADS = {
     vib.connect(vg); vg.connect(o1.detune); vg.connect(o2.detune); vg.connect(o3.detune);
     const mix = gn(G, 1), g2 = gn(G, .22), g3 = gn(G, .1);
     o1.connect(mix); chain(o2, g2, mix); chain(o3, g3, mix);
-    const env = gn(G, 0), a = .22 * v;
+    const env = gn(G, 0), a = .24 * v;
     env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(a, t + .048);
     env.gain.setValueAtTime(a, end); env.gain.setTargetAtTime(0, end, .055);
     chain(mix, flt(G, 'lowpass', Math.min(10000, f * 5)), env, dst); done(o1, env);
@@ -1481,7 +1481,7 @@ const LEADS = {
     // Warm motor vibraphone tremolo!
     const trem = gn(G, .88), lfo = osc(G, 'sine', 4.6, t, stop), lg = gn(G, .12);
     chain(lfo, lg); lg.connect(trem.gain);
-    const env = gn(G, 0), a = .22 * Math.pow(v, 1.2);
+    const env = gn(G, 0), a = .26 * Math.pow(v, 1.2);
     env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(a, t + .003);
     env.gain.setTargetAtTime(0, t + .003, 1.15); env.gain.setTargetAtTime(0, end + .15, .32);
     o1.connect(env); chain(o2, g2, env); chain(o3, g3, env); chain(env, trem, dst); done(o1, trem);
