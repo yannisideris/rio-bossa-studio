@@ -1002,8 +1002,9 @@ function compose(P) {
 
       // ---- 4. BASS (Upright Contrabass / 70s Electric Finger Bass)
       if (!introSparse) {
+        const bassSoft = (P.style === 'corcovado' || sec.type === 'bridge' || sec.type === 'outro') ? .82 : 1;
         if (finalBar) {
-          E(gs0, { tr: 'bass', m: bassNoteFor('R', barObj.ch[0], barObj.ch[0]), d: 15, v: .92 });
+          E(gs0, { tr: 'bass', m: bassNoteFor('R', barObj.ch[0], barObj.ch[0]), d: 15, v: .84 * bassSoft });
         } else {
           const bp = BASSP[bassMode][split ? 1 : 0].split(' ');
           for (let s = 0; s < 16; s++) {
@@ -1012,7 +1013,7 @@ function compose(P) {
             const curC = barObj.ch[h];
             const nxtC = (s < 8 && split) ? barObj.ch[1] : (gs0 + 16 < P.totalSteps ? P.gch[gs0 + 16] : curC);
             let nxt = 16 - s; for (let k = s + 1; k < 16; k++) if (bp[k] !== '.') { nxt = k - s; break; }
-            E(gs0 + s, { tr: 'bass', m: bassNoteFor(tok, curC, nxtC), d: Math.min(nxt, 7) * .9, v: s % 8 === 0 ? .95 : .78 });
+            E(gs0 + s, { tr: 'bass', m: bassNoteFor(tok, curC, nxtC), d: Math.min(nxt, 7) * .9, v: (s % 8 === 0 ? .88 : .72) * bassSoft });
           }
         }
       }
@@ -1044,9 +1045,9 @@ function compose(P) {
           }
           // Surdo / Kick heartbeat (1 & 3 + soft Brazilian pickup!)
           const surPat = gv === 'samba' || gv === 'fusion' ? [1, 0, 0, 0, 0, 0, .55, 0, 1, 0, 0, 0, 0, 0, .55, .45]
-            : gv === 'ballad' ? [.9, 0, 0, 0, 0, 0, 0, 0, .65, 0, 0, 0, 0, 0, 0, 0]
+            : gv === 'ballad' ? [.74, 0, 0, 0, 0, 0, 0, 0, .54, 0, 0, 0, 0, 0, 0, 0]
             : gv === 'afro' ? [1, 0, 0, .55, 0, 0, .6, 0, 1, 0, 0, .55, 0, 0, .6, 0]
-            : [.95, 0, 0, 0, 0, 0, .52, 0, .9, 0, 0, 0, 0, 0, .52, 0];
+            : [.92, 0, 0, 0, 0, 0, .5, 0, .86, 0, 0, 0, 0, 0, .5, 0];
           surPat.forEach((v, s) => { if (v) E(gs0 + s, { tr: 'drums', i: gv === 'fusion' ? 'kick' : 'surdo', v }); });
 
           // Authentic 2-bar Bossa Clave Rimshot (3-2 or 2-3) or Afro Agogô Bell!
@@ -1109,7 +1110,7 @@ function makeMetalBuf(ctx) {
   return b;
 }
 
-const VOL = { drums: .82, perc: .78, bass: .9, gtr: .92, keys: .78, strings: .74, lead: .92 };
+const VOL = { drums: .80, perc: .76, bass: .74, gtr: .94, keys: .80, strings: .74, lead: .94 };
 const MUTE = { drums: false, perc: false, bass: false, gtr: false, keys: false, strings: false, lead: false };
 const FX = { rev: .42, balanco: .14 };
 
@@ -1173,7 +1174,7 @@ function buildGraph(ctx, song) {
       makeStereoChorus(ctx, inp, postCh, .0038, .52);
       chain(postCh, flt(G, 'highpass', 190, .5), vol, pan, mixBus);
     } else if (tr === 'bass') {
-      chain(inp, flt(G, 'lowpass', 2200, .6), vol, pan, mixBus);
+      chain(inp, flt(G, 'highpass', 42, .6), flt(G, 'lowpass', 1800, .6), vol, pan, mixBus);
     } else {
       chain(inp, vol, pan, mixBus);
     }
@@ -1264,8 +1265,9 @@ function playGuitar(G, e, t, dur) {
 // ---- BASS: Upright Contrabass & 70s Electric Finger Bass
 const BASS = {
   upright(G, dst, e, t, dur) {
-    playKS(G, dst, 'upright', e.m, t, dur, e.v, 680 + 620 * e.v, .82, .08);
-    noiseHit(G, dst, t, .055, .14 * e.v, 'lowpass', 220, .7);
+    const pitchComp = e.m < 34 ? .86 : 1;
+    playKS(G, dst, 'upright', e.m, t, dur, e.v, 520 + 420 * e.v, .48 * pitchComp, .08);
+    noiseHit(G, dst, t, .05, .075 * e.v, 'lowpass', 200, .7);
   },
   electric(G, dst, e, t, dur) {
     const f = mtof(e.m), v = e.v, end = t + dur, stop = end + .25;
