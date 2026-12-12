@@ -1110,7 +1110,7 @@ function makeMetalBuf(ctx) {
   return b;
 }
 
-const VOL = { drums: .80, perc: .76, bass: .74, gtr: .94, keys: .80, strings: .74, lead: .94 };
+const VOL = { drums: .80, perc: .76, bass: .74, gtr: .92, keys: .88, strings: .74, lead: .94 };
 const MUTE = { drums: false, perc: false, bass: false, gtr: false, keys: false, strings: false, lead: false };
 const FX = { rev: .42, balanco: .14 };
 
@@ -1133,6 +1133,8 @@ function makeStereoChorus(ctx, inp, outNode, depth = .0036, rate = .55) {
 function buildGraph(ctx, song) {
   const G = { ctx, sr: ctx.sampleRate, song, ch: {} };
   G.noise = makeNoiseBuf(ctx); G.metal = makeMetalBuf(ctx);
+  G.brassCurve = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { const x = (i / 127.5) - 1; G.brassCurve[i] = Math.tanh(x * 1.65) / Math.tanh(1.65); }
 
   const mixBus = ctx.createGain(); mixBus.gain.value = .88;
   G.fxGain = gn(G, 1); G.dyn = gn(G, 1);
@@ -1148,7 +1150,7 @@ function buildGraph(ctx, song) {
   G.revWet = gn(G, FX.rev * .72);
   chain(G.rev, flt(G, 'highpass', 180, .6), G.revWet, mixBus);
 
-  const PAN = { drums: .05, perc: .24, bass: 0, gtr: -.24, keys: .22, strings: .18, lead: -.04 };
+  const PAN = { drums: .05, perc: .24, bass: 0, gtr: -.28, keys: .32, strings: .16, lead: -.04 };
   const RSEND = { drums: .32, perc: .36, bass: .1, gtr: .5, keys: .56, strings: .86, lead: .68 };
 
   for (const tr of TRACKS) {
@@ -1164,11 +1166,12 @@ function buildGraph(ctx, song) {
       const lp = flt(G, 'lowpass', 4600, .5);
       chain(inp, hp, body, lp, vol, pan, mixBus);
     } else if (tr === 'keys') {
-      // Suitcase Rhodes gentle stereo autopan
-      const hp = flt(G, 'highpass', 110, .6);
-      chain(inp, hp, vol, pan, mixBus);
-      const lfo = ctx.createOscillator(), lg = gn(G, .28);
-      lfo.frequency.value = 3.8; lfo.connect(lg); lg.connect(pan.pan); lfo.start(0);
+      // Suitcase Rhodes gentle stereo autopan + clean low-mid carve so it never muddies the Violão
+      const hp = flt(G, 'highpass', 210, .65);
+      const bell = flt(G, 'peaking', 2600, 1.1, 2.2);
+      chain(inp, hp, bell, vol, pan, mixBus);
+      const lfo = ctx.createOscillator(), lg = gn(G, .24);
+      lfo.frequency.value = 3.6; lfo.connect(lg); lg.connect(pan.pan); lfo.start(0);
     } else if (tr === 'strings') {
       const postCh = ctx.createGain();
       makeStereoChorus(ctx, inp, postCh, .0038, .52);
@@ -1289,8 +1292,8 @@ const KEYS = {
       const mg = gn(G, 0), idx = f * (.48 + 1.8 * v);
       mg.gain.setValueAtTime(idx, tk); mg.gain.setTargetAtTime(idx * .14, tk, .26);
       chain(mod, mg); mg.connect(car.frequency);
-      const tg = gn(G, 0); tg.gain.setValueAtTime(.095 * v, tk); tg.gain.exponentialRampToValueAtTime(.0005, tk + .09);
-      const a = gn(G, 0), pk = .16 * Math.pow(v, 1.25) * (m < 60 ? 1.08 : 1);
+      const tg = gn(G, 0); tg.gain.setValueAtTime(.135 * v, tk); tg.gain.exponentialRampToValueAtTime(.0005, tk + .105);
+      const a = gn(G, 0), pk = .205 * Math.pow(v, 1.2) * (m < 60 ? 1.05 : 1);
       a.gain.setValueAtTime(0, tk); a.gain.linearRampToValueAtTime(pk, tk + .004);
       a.gain.setTargetAtTime(pk * .32, tk + .005, .88); a.gain.setTargetAtTime(0, end, .09);
       car.connect(a); chain(tine, tg, a, dst); done(car, a);
@@ -1402,20 +1405,65 @@ const LEADS = {
     chain(n, flt(G, 'bandpass', f * 1.5, 1.2), bg, dst); n.start(t, Math.random()); n.stop(stop); done(n, bg);
   },
   mutedTpt(G, dst, e, t, dur) {
-    // Intimate Chet Baker / Harmon-muted trumpet!
-    const f = mtof(e.m), v = e.v, end = t + Math.max(.08, dur), stop = end + .32;
-    const o1 = osc(G, 'sawtooth', f, t, stop), o2 = osc(G, 'triangle', f, t, stop);
-    if (e.gl != null) { const f0 = mtof(e.gl); [o1, o2].forEach(o => { o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f, t + .075); }); }
-    const vib = osc(G, 'sine', 5.0, t, stop), vg = gn(G, 0);
-    const vStart = t + Math.min(.35, dur * .5);
-    vg.gain.setValueAtTime(0, t); vg.gain.setValueAtTime(0, vStart); vg.gain.linearRampToValueAtTime(8, vStart + .3);
-    vib.connect(vg); vg.connect(o1.detune); vg.connect(o2.detune);
-    const m = gn(G, 1), g1 = gn(G, .24), g2 = gn(G, .14); chain(o1, g1, m); chain(o2, g2, m);
-    const hp = flt(G, 'highpass', 420, .8), f1 = flt(G, 'peaking', 1850, 2.8, 7.5), f2 = flt(G, 'peaking', 3300, 3.0, 4.5), lp = flt(G, 'lowpass', 4600, .7);
-    const env = gn(G, 0), pk = .38 * v;
-    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(pk, t + .04);
-    env.gain.setTargetAtTime(pk * .82, t + .05, .25); env.gain.setTargetAtTime(0, end, .06);
-    chain(m, hp, f1, f2, lp, env, dst); done(o1, env);
+    // Acoustic Harmon-muted trumpet (Miles Davis / Chet Baker):
+    // Chowning 1:1 FM brass bloom + subtle lip-reed saturation + Harmon stem-out cavity formants + delicate tongue chiff!
+    const f = mtof(e.m), v = e.v, end = t + Math.max(.08, dur), stop = end + .34;
+    const car = osc(G, 'sine', f, t, stop), mod = osc(G, 'sine', f, t, stop), saw = osc(G, 'sawtooth', f, t, stop);
+    saw.detune.value = 2.5;
+    // Embouchure scoop or tiny brass lip-settle (-14 cents -> true pitch)
+    const fStart = e.gl != null ? mtof(e.gl) : f * .992;
+    const gTime = e.gl != null ? .08 : .032;
+    [car, mod, saw].forEach(o => { o.frequency.setValueAtTime(fStart, t); o.frequency.exponentialRampToValueAtTime(f, t + gTime); });
+
+    // Dynamic brass FM index (brass harmonics bloom smoothly with breath pressure!)
+    const fmG = gn(G, 0), fmPeak = f * (1.25 + 1.55 * v), fmSus = f * (.75 + .85 * v);
+    const bloomAt = Math.min(end, t + .075);
+    fmG.gain.setValueAtTime(f * .22, t);
+    fmG.gain.linearRampToValueAtTime(fmPeak, bloomAt);
+    fmG.gain.setTargetAtTime(fmSus, bloomAt, .18);
+    fmG.gain.setTargetAtTime(f * .15, end, .05);
+    chain(mod, fmG); fmG.connect(car.frequency);
+
+    // Tasteful late Miles/Chet vibrato (still on short notes, warm shimmer on held notes)
+    const vib = osc(G, 'sine', 4.85, t, stop), vg = gn(G, 0);
+    const vStart = t + Math.min(.32, dur * .48);
+    vg.gain.setValueAtTime(0, t); vg.gain.setValueAtTime(0, vStart); vg.gain.linearRampToValueAtTime(7.5, vStart + .32);
+    vib.connect(vg); vg.connect(car.detune); vg.connect(mod.detune); vg.connect(saw.detune);
+
+    // Blend FM brass body + soft saw edge into gentle brass nonlinearity
+    const mix = gn(G, 1), gCar = gn(G, .34), gSaw = gn(G, .11);
+    chain(car, gCar, mix); chain(saw, gSaw, mix);
+    const shaper = G.ctx.createWaveShaper(); shaper.curve = G.brassCurve; shaper.oversample = '2x';
+
+    // Dynamic breath low-pass (gives the iconic "puh-waaah" Harmon bloom!)
+    const dynLp = flt(G, 'lowpass', 1200, 1.0);
+    dynLp.frequency.setValueAtTime(950, t);
+    dynLp.frequency.linearRampToValueAtTime(2400 + 1500 * v, bloomAt);
+    dynLp.frequency.setTargetAtTime(1850 + 850 * v, bloomAt + .02, .22);
+
+    // Harmon mute (stem out) acoustic transfer function: tight low-cut + warm mid body + silver mute cavity ring
+    const hp = flt(G, 'highpass', 470, .75);
+    const body = flt(G, 'peaking', 1080, 1.3, 3.2);
+    const mute1 = flt(G, 'peaking', 1960, 3.3, 7.2);
+    const mute2 = flt(G, 'peaking', 3380, 2.7, 3.2);
+    const lp = flt(G, 'lowpass', 4500, .65);
+
+    const env = gn(G, 0), pk = .34 * v, att = Math.min(.048, dur * .4);
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(pk, t + att);
+    env.gain.setTargetAtTime(pk * .82, t + att + .01, .28);
+    env.gain.setTargetAtTime(0, end, .065);
+    chain(mix, shaper, dynLp, hp, body, mute1, mute2, lp, env, dst); done(car, env);
+
+    // Subtle close-mic tongued breath chiff + whisper of mute air
+    const n = G.ctx.createBufferSource(); n.buffer = G.noise; n.loop = true;
+    const bg = gn(G, 0), chEnd = Math.min(end, t + .055);
+    bg.gain.setValueAtTime(0, t);
+    bg.gain.linearRampToValueAtTime(.036 * v, Math.min(end, t + .014));
+    bg.gain.linearRampToValueAtTime(.009 * v, chEnd);
+    bg.gain.setValueAtTime(.009 * v, end);
+    bg.gain.setTargetAtTime(0, end, .04);
+    chain(n, flt(G, 'bandpass', 2100, 2.1), bg, dst); n.start(t, Math.random()); n.stop(stop); done(n, bg);
   },
   vibes(G, dst, e, t, dur) {
     const f = mtof(e.m), v = e.v, end = t + Math.max(.12, dur), stop = end + 2.1;
