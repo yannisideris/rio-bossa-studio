@@ -50,6 +50,7 @@
   .btn-play.on { background: var(--panel2); color: var(--sea); }
   .btn-new { background: var(--amber); border-color: var(--amber); color: #1E1403; }
   .btn-new:hover { background: var(--amber-hi); border-color: var(--amber-hi); box-shadow: 0 0 16px rgba(244, 184, 83, .35); }
+  .btn-queued { border-color: var(--sea) !important; color: var(--sea) !important; box-shadow: 0 0 12px rgba(44, 199, 184, .35); }
   .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
   .field { display: flex; align-items: center; gap: 6px; font-size: .71rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
   select {
@@ -1578,7 +1579,7 @@ const songSecs = (s, n) => n * stepSd(s);
    PLAYBACK, PATCH AUDITION, VISUALIZER & UI
    ===================================================================== */
 const $ = id => document.getElementById(id);
-let SONG = null, EVENTS = null, ACTX = null, LIVE = null;
+let SONG = null, EVENTS = null, ACTX = null, LIVE = null, PENDING = null;
 let playing = false, playStart = 0, nextStep = 0, schedTimer = null, rafId = null, pulseAmt = 0;
 const HIST = { list: [], idx: -1 };
 const ALPHA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -1595,7 +1596,21 @@ function parseCode(str) {
   return { style: m[1].toLowerCase(), seed: m[2].toUpperCase(), hookVar: +(m[3] || 0), grooveVar: +(m[4] || 0) };
 }
 
+function clearPending() {
+  PENDING = null;
+  if ($('newHook')) $('newHook').classList.remove('btn-queued');
+  if ($('newGroove')) $('newGroove').classList.remove('btn-queued');
+}
+function commitPending() {
+  if (!PENDING) return;
+  const p = PENDING; clearPending();
+  SONG = p.song; EVENTS = p.events;
+  if (LIVE) LIVE.song = SONG;
+  $('code').value = codeOf(SONG);
+  flash(p.kind === 'hook' ? 'New melody & solo live!' : 'New violão & groove live!');
+}
 function buildSong(opts) {
+  clearPending();
   const P = makePlan(opts);
   FX.balanco = P.balanco;
   const ev = compose(P);
@@ -1625,12 +1640,21 @@ function newSong(keepKey) {
 }
 function variant(kind) {
   if (!SONG) return;
-  const was = playing, curS = was ? currentStep() : 0; if (was) stopPlay();
   const cur = { ...HIST.list[HIST.idx], patches: { ...SONG.patches }, key: SONG.key, bpm: SONG.bpm };
   if (kind === 'hook') cur.hookVar = (cur.hookVar || 0) + 1; else cur.grooveVar = (cur.grooveVar || 0) + 1;
-  HIST.list[HIST.idx] = cur; buildSong(cur);
-  if (was) startPlay(Math.min(curS, SONG.totalSteps - 1));
-  flash(kind === 'hook' ? 'Fresh melodies & solo composed.' : 'Fresh violão batida, bass & percussion groove.');
+  HIST.list[HIST.idx] = cur;
+  if (!playing || !LIVE) {
+    buildSong(cur);
+    flash(kind === 'hook' ? 'Fresh melodies & solo composed.' : 'Fresh violão batida, bass & percussion groove.');
+    return;
+  }
+  const newP = makePlan(cur), newEv = compose(newP);
+  let swapStep = PENDING ? PENDING.swapStep : Math.ceil(nextStep / 16) * 16;
+  if (swapStep >= newP.totalSteps) swapStep = nextStep;
+  PENDING = { song: newP, events: newEv, swapStep, kind };
+  $('newHook').classList.toggle('btn-queued', kind === 'hook');
+  $('newGroove').classList.toggle('btn-queued', kind === 'groove');
+  flash(`Queued new ${kind === 'hook' ? 'melody' : 'groove'} for bar ${Math.floor(swapStep / 16) + 1}…`);
 }
 function ensureCtx() {
   if (!ACTX) ACTX = new (window.AudioContext || window.webkitAudioContext)();
@@ -1676,6 +1700,7 @@ function startPlay(fromStep = 0) {
 }
 function stopPlay(silent) {
   playing = false; clearTimeout(schedTimer); cancelAnimationFrame(rafId);
+  if (PENDING) commitPending();
   if (LIVE) {
     try {
       const now = ACTX.currentTime; LIVE.fxGain.gain.cancelScheduledValues(now); LIVE.fxGain.gain.setTargetAtTime(0, now, .03);
@@ -1691,11 +1716,14 @@ function scheduler() {
   const ahead = ACTX.currentTime + .13, sd = stepSd(SONG);
   while (nextStep < SONG.totalSteps) {
     const t = playStart + stepAt(SONG, nextStep); if (t > ahead) break;
+    let wrapped = false;
     if ($('loopSec').checked && !VID.on) {
       const sec = SONG.sections[SONG.secOfBar[Math.floor((nextStep > 0 ? nextStep - 1 : 0) / 16)]];
       const secEnd = (sec.start + sec.bars.length) * 16;
-      if (nextStep === secEnd) { const startS = sec.start * 16; playStart = t - stepAt(SONG, startS); nextStep = startS; continue; }
+      if (nextStep === secEnd) { const startS = sec.start * 16; playStart = t - stepAt(SONG, startS); nextStep = startS; wrapped = true; }
     }
+    if (PENDING && (nextStep >= PENDING.swapStep || wrapped)) commitPending();
+    if (wrapped) continue;
     for (const e of EVENTS[nextStep]) {
       playEvent(LIVE, e, t, sd);
       if (e.tr === 'drums' && (e.i === 'surdo' || e.i === 'kick')) pulseAmt = Math.min(1, pulseAmt + .45);
@@ -1847,7 +1875,8 @@ function drawRoll(curGs) {
   }
   const yOf = m => h - 22 - ((m - 28) / 60) * (h - 46);
   for (let s = startS; s <= endS; s++) {
-    for (const e of EVENTS[s]) {
+    const evList = (PENDING && s >= PENDING.swapStep) ? PENDING.events[s] : EVENTS[s];
+    for (const e of evList) {
       if (e.tr === 'fx' || MUTE[e.tr]) continue;
       const x = playX + (s - curGs) * pxPerStep;
       if (e.tr === 'drums' || e.tr === 'perc') {
