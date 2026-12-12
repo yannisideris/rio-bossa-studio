@@ -1113,6 +1113,13 @@ function makeMetalBuf(ctx) {
 const VOL = { drums: .80, perc: .76, bass: .74, gtr: .92, keys: .88, strings: .74, lead: .94 };
 const MUTE = { drums: false, perc: false, bass: false, gtr: false, keys: false, strings: false, lead: false };
 const FX = { rev: .42, balanco: .14 };
+function trackGain(tr) {
+  if (MUTE[tr]) return 0;
+  const v = VOL[tr];
+  if (v <= 1) return v;
+  // Console boost headroom above 1.0 (especially generous for Drums & Perc so brushes/shaker/rim can push way forward!)
+  return 1 + (v - 1) * ((tr === 'drums' || tr === 'perc') ? 3.6 : 2.0);
+}
 
 function makeStereoChorus(ctx, inp, outNode, depth = .0036, rate = .55) {
   const dry = ctx.createGain(); dry.gain.value = .82; inp.connect(dry); dry.connect(outNode);
@@ -1155,7 +1162,7 @@ function buildGraph(ctx, song) {
 
   for (const tr of TRACKS) {
     const inp = gn(G, 1);
-    const vol = gn(G, MUTE[tr] ? 0 : VOL[tr]);
+    const vol = gn(G, trackGain(tr));
     const pan = ctx.createStereoPanner(); pan.pan.value = PAN[tr];
     const ana = ctx.createAnalyser(); ana.fftSize = 256;
 
@@ -1735,11 +1742,11 @@ function renderSongUI() {
     div.innerHTML = `
       <div class="top"><span class="name">${TRACK_LABEL[tr]}</span><button class="mute ${MUTE[tr] ? 'on' : ''}" data-tr="${tr}">M</button></div>
       <button class="patch ${hasPatches ? '' : 'fixed'}" data-tr="${tr}" title="${hasPatches ? 'Click to switch sound' : ''}">${pName}</button>
-      <input type="range" min="0" max="1.2" step="0.02" value="${VOL[tr]}" data-tr="${tr}">
+      <input type="range" min="0" max="1.5" step="0.02" value="${VOL[tr]}" data-tr="${tr}">
       <div class="meter"><i id="m-${tr}"></i></div>`;
     div.querySelector('.mute').onclick = e => {
       MUTE[tr] = !MUTE[tr]; e.target.classList.toggle('on', MUTE[tr]);
-      if (LIVE) LIVE.ch[tr].vol.gain.setTargetAtTime(MUTE[tr] ? 0 : VOL[tr], ACTX.currentTime, .02);
+      if (LIVE) LIVE.ch[tr].vol.gain.setTargetAtTime(trackGain(tr), ACTX.currentTime, .02);
     };
     if (hasPatches) {
       div.querySelector('.patch').onclick = e => {
@@ -1754,7 +1761,7 @@ function renderSongUI() {
     }
     div.querySelector('input').oninput = e => {
       VOL[tr] = +e.target.value;
-      if (LIVE && !MUTE[tr]) LIVE.ch[tr].vol.gain.setTargetAtTime(VOL[tr], ACTX.currentTime, .02);
+      if (LIVE && !MUTE[tr]) LIVE.ch[tr].vol.gain.setTargetAtTime(trackGain(tr), ACTX.currentTime, .02);
     };
     mixEl.appendChild(div);
   });
@@ -2086,7 +2093,7 @@ function drawVideoFrame() {
     const lvl = Math.min(1, peak * 2.1), segs = 14, segW = (swd - 24 - (segs - 1) * 3) / segs;
     for (let k = 0; k < segs; k++) { const on = k / segs < lvl; g.fillStyle = on ? (k > 11 ? '#F06A78' : k > 8 ? '#2CC7B8' : '#F4B853') : '#1E2330'; g.fillRect(x0 + 12 + k * (segW + 3), my2 + 64, segW, 14); }
     g.fillStyle = '#282F40'; g.fillRect(x0 + 12, my2 + 94, swd - 24, 3);
-    g.fillStyle = '#F4B853'; g.fillRect(x0 + 12, my2 + 94, (swd - 24) * Math.min(1, VOL[tr] / 1.2), 3);
+    g.fillStyle = '#F4B853'; g.fillRect(x0 + 12, my2 + 94, (swd - 24) * Math.min(1, VOL[tr] / 1.5), 3);
   });
 }
 
