@@ -1,24 +1,24 @@
 # Rio Bossa Studio
 
-A bossa nova song generator that runs entirely in the browser — no install, no build step.
+A generative bossa nova & jazz-samba studio that runs entirely in the browser — no install, no build step.
 
 **▶ Play it:** https://yannisideris.github.io/rio-bossa-studio/
 
-Press **🎲 NEW SONG** and it writes and plays a complete bossa nova: form (intro, A/B themes, solo, coda), jazz harmony, a nylon-string guitar *batida*, Rhodes, strings, upright bass, brushes/ganzá/surdo and a flute or vibraphone melody.
+Press **New song** and it composes and plays a complete Brazilian jazz arrangement: full song form (Intro, Tema A/B, Ponte, Solo, Coda), smooth voice-led jazz harmony with descending slash-bass lines, a nylon-string *violão* (*batida*, *arpejo* & 7-string *baixaria*), Suitcase Rhodes or Grand Piano, velvet strings/analog pad carpet, upright or 70s electric bass, Brazilian percussion (surdo, brushes, jazz ride, 2-bar bossa clave rim, ganzá shaker, agogô) and lyrical melodies + jazz-samba solos.
 
 ## Styles
-- **Ipanema** — Jobim-style major
-- **Corcovado** — quiet, cool, ballad-leaning
-- **Menescal** — bright Rio, samba-jazz
-- **Baden Powell** — afro-samba minor
+- **Ipanema · Classic Bossa** — Jobim & Getz/Gilberto major elegance
+- **Corcovado · Quiet Night Ballad** — late-night intimate ballad & floating common-tone melodies
+- **Samba-Jazz · Rio Club** — bright Menescal / Tamba Trio swing
+- **Afro-Samba · Baden & Bahia** — driving agogô bells, minor modal energy & *baixaria*
+- **Minor Bossa · Chega & Tristeza** — nostalgic minor line clichés (`imaj7 → i7 → i6`)
+- **Azymuth · 70s Rio Fusion** — lush stereo Rhodes, electric finger bass & warm analog pad
 
-Each new song varies the progression, form, percussion groove, guitar batida/arpejo, bass feel and melody instrument.
+## Features
+- Shareable deterministic **Song Code** (also supports URL `#code` / `?code=`)
+- **New Melody / Solo** and **New Groove** variations while keeping the harmony
+- Interactive **Form Map** (jump to any section) + **Loop section** & **Endless** radio mode
+- Live 7-track **Mixer** with instant sound switching (**Tenor Sax**, **Bossa Flute**, **Muted Trumpet**, **Vibraphone**, **Nylon Lead**, **Suitcase Rhodes**, **Rio Grand Piano**, **Velvet Strings**, **70s Analog Pad**, **Upright / Electric Bass**, **Nylon Batida / Arpejo**) and live **Room** & **Balanço** controls
+- Export to **WAV**, **MP3**, **MIDI** and compact **720p MP4 Studio Video**
 
-## For tinkering
-- Knobs: Tempo, Finger Roll, Balanço (the swing/ginga), Nylon Warmth, Room
-- Mixer per track (kept across songs)
-- Change chords per bar (applies to every repeat of that part), new melody for one part, edit melody notes (click / Shift+click / mouse wheel)
-- ◀ ▶ song history, 💾 save / 📂 load a song
-- Export to MP3 (or WAV offline) and MIDI with section markers
-
-All sound is synthesized live with the Web Audio API (plucked-string modelling for guitar and bass, FM Rhodes).
+All sound is synthesized live with the Web Audio API (Karplus-Strong plucked-string modeling for nylon guitar and upright bass, FM Rhodes, breathy tenor sax, muted trumpet, flute, vibraphone, and acoustic percussion).
